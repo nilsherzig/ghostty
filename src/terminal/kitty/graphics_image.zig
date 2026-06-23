@@ -315,9 +315,13 @@ pub const LoadingImage = struct {
         var managed: std.ArrayList(u8) = .empty;
         errdefer managed.deinit(alloc);
         const size: usize = if (t.size > 0) @min(t.size, max_size) else max_size;
-        reader.appendRemaining(alloc, &managed, .limited(size)) catch {
-            log.warn("failed to read temporary file: {?}", .{buf_reader.err});
-            return error.InvalidData;
+        reader.appendRemaining(alloc, &managed, .limited(size)) catch |err| switch (err) {
+            error.StreamTooLong => {},
+            error.ReadFailed => {
+                log.warn("failed to read temporary file: {?}", .{buf_reader.err});
+                return error.InvalidData;
+            },
+            error.OutOfMemory => return error.OutOfMemory,
         };
 
         // Set our data
